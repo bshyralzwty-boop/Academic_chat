@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Academic V87.1 - مصحح</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>body{font-family:system-ui;background:#0b1220;color:#fff;margin:0;padding:16px}input,button{width:100%;padding:12px;margin:6px 0;border-radius:12px;border:0}input{background:#1e293b;color:#fff}button{background:#22c55e;font-weight:900}.card{background:#111c33;padding:16px;border-radius:16px;margin:10px 0}.user{padding:12px;background:#1e293b;border-radius:12px;margin:6px 0;cursor:pointer}.msg{padding:8px 12px;border-radius:12px;margin:6px 0;background:#1e293b;max-width:85%}.me{background:#22c55e;margin-left:auto}.hidden{display:none}</style></head>
+<body>
+<h2>🎓 Academic V87.1</h2>
+<div id="auth" class="card">
+<input id="fullname" placeholder="الاسم الرباعي">
+<input id="pass" type="password" placeholder="كلمة سر - رمز + رقم + 8 أحرف">
+<button onclick="login()">دخول / تسجيل</button>
+<p id="err" style="color:#f87171"></p>
+</div>
+<div id="app" class="hidden">
+<p>أهلاً <b id="myname"></b> <button onclick="logout()" style="width:auto;background:#ef4444">خروج</button></p>
+<input id="search" placeholder="🔍 ابحث عن اسم..." oninput="doSearch()">
+<div id="users"></div>
+<div id="chatBox" class="card hidden"><h3 id="chatWith"></h3><div id="msgs"></div><input id="msgText" placeholder="اكتب رسالتك..."><button onclick="sendMsg()">إرسال</button></div>
+<p id="status" style="font-size:12px;color:#94a3b8"></p>
+</div>
+<script>
+const sb=supabase.createClient("https://nzlqjuojmipoqxatqzeg.supabase.co","sb_publishable_uNDCCDFyaP3haa0anbqOwg_Jld6HlkZ");
+let me=localStorage.getItem("acad_v87_user");
+let meExp=localStorage.getItem("acad_v87_exp");
+let currentChat=null;
+if(me && meExp && Date.now()<Number(meExp)){showApp();}
+function showApp(){document.getElementById("auth").classList.add("hidden");document.getElementById("app").classList.remove("hidden");document.getElementById("myname").innerText=me;loadUsers("");}
+async function login(){
+let name=document.getElementById("fullname").value.trim();
+let pass=document.getElementById("pass").value;
+let err=document.getElementById("err");
+if(name.split(/\s+/).length<4){err.innerText="الاسم لازم 4 كلمات";return;}
+if(pass.length<8 || !/[0-9]/.test(pass) || !/[^A-Za-z0-9]/.test(pass)){err.innerText="كلمة السر لازم 8 + رقم + رمز";return;}
+me=name;
+localStorage.setItem("acad_v87_user",me);
+localStorage.setItem("acad_v87_exp",String(Date.now()+90*24*60*60*1000));
+let {error}=await sb.from("users").upsert({name:me,avatar:"🎓"},{onConflict:"name"});
+if(error){err.innerText="خطأ: "+error.message+" - روح سوي الجداول في SQL أولاً";return;}
+showApp();
+}
+function logout(){localStorage.clear();location.reload();}
+async function loadUsers(q){
+let {data,error}=await sb.from("users").select("*").order("name");
+let box=document.getElementById("users");box.innerHTML="<h3>المستخدمين</h3>";
+if(error){box.innerHTML+="<p style='color:#f87171'>"+error.message+"</p>";return;}
+let list=(data||[]).filter(u=>u.name!==me && (!q || u.name.includes(q)));
+if(!list.length) box.innerHTML+="<p>لا يوجد مستخدمين بعد</p>";
+list.forEach(u=>{let d=document.createElement("div");d.className="user";d.innerText="🎓 "+u.name;d.onclick=()=>openChat(u.name);box.appendChild(d);});
+}
+function doSearch(){loadUsers(document.getElementById("search").value.trim());}
+async function openChat(other){
+currentChat=other;document.getElementById("chatBox").classList.remove("hidden");
+document.getElementById("chatWith").innerText="دردشة مع "+other;loadMsgs();
+}
+async function loadMsgs(){
+let {data}=await sb.from("messages").select("*").or("and(sender.eq."+me+",receiver.eq."+currentChat+"),and(sender.eq."+currentChat+",receiver.eq."+me+")").order("created_at");
+let box=document.getElementById("msgs");box.innerHTML="";
+(data||[]).forEach(m=>{let d=document.createElement("div");d.className="msg"+(m.sender===me?" me":"");d.innerText=m.sender+": "+m.text;box.appendChild(d);});
+}
+async function sendMsg(){
+let t=document.getElementById("msgText").value.trim();if(!t||!currentChat)return;
+let {error}=await sb.from("messages").insert({sender:me,receiver:currentChat,text:t});
+if(error){document.getElementById("status").innerText="خطأ ارسال: "+error.message;return;}
+document.getElementById("msgText").value="";loadMsgs();
+}
+</script></body></html>
