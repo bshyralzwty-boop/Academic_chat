@@ -17,45 +17,34 @@ jobs:
           cd /tmp/newapp
           rm -rf test lib/main.dart
           cat > lib/main.dart <<'DART'
+          import 'dart:convert';
           import 'package:flutter/material.dart';
           import 'package:shared_preferences/shared_preferences.dart';
-          import 'package:supabase_flutter/supabase_flutter.dart';
-          void main() async {
-            WidgetsFlutterBinding.ensureInitialized();
-            await Supabase.initialize(url: 'https://nzlqjuojmipoqxatqzeg.supabase.co', anonKey: 'sb_publishable_uNDCCDFyaP3haa0anbqOwg_Jld6HlkZ');
-            runApp(const MyApp());
-          }
-          final sb = Supabase.instance.client;
+          import 'package:http/http.dart' as http;
+          const String SUPA_URL = 'https://nzlqjuojmipoqxatqzeg.supabase.co';
+          const String SUPA_KEY = 'sb_publishable_uNDCCDFyaP3haa0anbqOwg_Jld6HlkZ';
+          String myId = ''; String myName = ''; String myToken = ''; String myAvatar = '🎓';
           const Color waDark = Color(0xFF075E54);
           const Color waGreen = Color(0xFF25D366);
           const String ownerName = 'عبد الفتاح محمد محمد الزوطي';
-          String myAvatar = '🎓';
-          String myId = '';
-          String myName = '';
-          class MyApp extends StatelessWidget {
-            const MyApp({super.key});
-            @override Widget build(BuildContext context) { return const MaterialApp(debugShowCheckedModeBanner: false, home: SplashPage()); }
-          }
+          Map<String,String> hAuth() => {'apikey': SUPA_KEY, 'Authorization': 'Bearer $myToken', 'Content-Type': 'application/json', 'Prefer': 'return=representation'};
+          Map<String,String> hAnon() => {'apikey': SUPA_KEY, 'Content-Type': 'application/json'};
+          void main() => runApp(const MyApp());
+          class MyApp extends StatelessWidget { const MyApp({super.key}); @override Widget build(BuildContext context) { return const MaterialApp(debugShowCheckedModeBanner: false, home: SplashPage()); } }
           class SplashPage extends StatefulWidget { const SplashPage({super.key}); @override State<SplashPage> createState() => SplashState(); }
           class SplashState extends State<SplashPage> {
             @override void initState() { super.initState(); check(); }
             Future<void> check() async {
               await Future.delayed(const Duration(seconds: 1));
               final p = await SharedPreferences.getInstance();
-              String? email = p.getString('saved_email');
-              String? pass = p.getString('saved_pass');
-              int? exp = p.getInt('saved_exp');
+              String? email = p.getString('saved_email'); String? pass = p.getString('saved_pass'); int? exp = p.getInt('saved_exp');
               if (email != null && pass != null && exp != null && DateTime.now().millisecondsSinceEpoch < exp) {
                 try {
-                  final r = await sb.auth.signInWithPassword(email: email, password: pass);
-                  myId = r.user!.id; myName = p.getString('saved_name') ?? '';
-                  if (!mounted) return;
-                  Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const HomePage()));
-                  return;
+                  var r = await http.post(Uri.parse('$SUPA_URL/auth/v1/token?grant_type=password'), headers: hAnon(), body: jsonEncode({'email': email, 'password': pass}));
+                  if (r.statusCode == 200) { var j = jsonDecode(r.body); myToken = j['access_token']; myId = j['user']['id']; myName = p.getString('saved_name') ?? ''; if (!mounted) return; Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const HomePage())); return; }
                 } catch (_) {}
               }
-              if (!mounted) return;
-              Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const LoginPage()));
+              if (!mounted) return; Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const LoginPage()));
             }
             @override Widget build(BuildContext context) { return const Scaffold(backgroundColor: Color(0xFF0B141A), body: Center(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Text('واتساب الأكاديمي', style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold)), SizedBox(height: 10), Text('عبد الفتاح محمد محمد الزوطي', style: TextStyle(color: waGreen)), SizedBox(height: 20), CircularProgressIndicator(color: waGreen)]))); }
           }
@@ -70,21 +59,17 @@ jobs:
               if (num.isNotEmpty && num.length != 3) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('الرقم 3 ارقام او فاضي'))); return; }
               if (pass.length != 8) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('كلمة السر 8 بالضبط'))); return; }
               if (!checkPass(pass)) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('كلمة السر لازم ارقام + رموز مثل 1234!@#%'))); return; }
-              String fullName = num.isEmpty ? name : '$name #$num';
-              String email = emailFrom(name, num);
+              String fullName = num.isEmpty ? name : '$name #$num'; String email = emailFrom(name, num);
               try {
-                AuthResponse r;
-                try { r = await sb.auth.signUp(email: email, password: pass); } catch (_) { r = await sb.auth.signInWithPassword(email: email, password: pass); }
-                // لو حساب موجود بس كلمة السر غلط بيطلع خطأ هنا - محد يدخل حساب الثاني
-                if (r.user == null) r = await sb.auth.signInWithPassword(email: email, password: pass);
-                myId = r.user!.id; myName = fullName;
-                await sb.from('users').upsert({'id': myId, 'name': fullName, 'avatar': myAvatar});
-                final p = await SharedPreferences.getInstance();
-                await p.setString('saved_name', fullName); await p.setString('saved_email', email); await p.setString('saved_pass', pass);
-                await p.setInt('saved_exp', DateTime.now().add(const Duration(days: 90)).millisecondsSinceEpoch);
-                if (!mounted) return;
-                Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const HomePage()));
-              } catch (e) { ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('خطأ: كلمة السر غلط او الاسم مستخدم - $e'))); }
+                var r = await http.post(Uri.parse('$SUPA_URL/auth/v1/signup'), headers: hAnon(), body: jsonEncode({'email': email, 'password': pass}));
+                if (r.statusCode != 200 && r.statusCode != 201) { r = await http.post(Uri.parse('$SUPA_URL/auth/v1/token?grant_type=password'), headers: hAnon(), body: jsonEncode({'email': email, 'password': pass})); if (r.statusCode != 200) throw Exception('كلمة السر غلط'); }
+                var j = jsonDecode(r.body); myToken = j['access_token'] ?? ''; myId = j['user']['id'];
+                if (myToken.isEmpty) { var r2 = await http.post(Uri.parse('$SUPA_URL/auth/v1/token?grant_type=password'), headers: hAnon(), body: jsonEncode({'email': email, 'password': pass})); var j2 = jsonDecode(r2.body); myToken = j2['access_token']; myId = j2['user']['id']; }
+                myName = fullName;
+                await http.post(Uri.parse('$SUPA_URL/rest/v1/users'), headers: hAuth(), body: jsonEncode({'id': myId, 'name': fullName, 'avatar': myAvatar}));
+                final p = await SharedPreferences.getInstance(); await p.setString('saved_name', fullName); await p.setString('saved_email', email); await p.setString('saved_pass', pass); await p.setInt('saved_exp', DateTime.now().add(const Duration(days: 90)).millisecondsSinceEpoch);
+                if (!mounted) return; Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const HomePage()));
+              } catch (e) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('خطأ: كلمة السر غلط او الاسم مستخدم'))); }
             }
             @override Widget build(BuildContext context) {
               return Scaffold(backgroundColor: const Color(0xFF0B141A), body: Center(child: SingleChildScrollView(padding: const EdgeInsets.all(20), child: Column(children: [
@@ -104,16 +89,16 @@ jobs:
           }
           class HomePage extends StatefulWidget { const HomePage({super.key}); @override State<HomePage> createState() => HomeState(); }
           class HomeState extends State<HomePage> {
-            List<Map<String,dynamic>> users = []; String search = '';
+            List<dynamic> users = []; String search = '';
             @override void initState() { super.initState(); loadUsers(); }
             Future<void> loadUsers() async {
-              final res = await sb.from('users').select('id,name,avatar').neq('id', myId).order('name');
-              setState(() { users = List<Map<String,dynamic>>.from(res); });
+              var r = await http.get(Uri.parse('$SUPA_URL/rest/v1/users?select=id,name,avatar&order=name'), headers: hAuth());
+              if (r.statusCode == 200) { setState(() { users = (jsonDecode(r.body) as List).where((u) => u['id'] != myId).toList(); }); }
             }
             @override Widget build(BuildContext context) {
               var filtered = users.where((u) => search.isEmpty || (u['name'] as String).contains(search)).toList();
               bool owner = myName.contains(ownerName);
-              return Scaffold(appBar: AppBar(backgroundColor: waDark, title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(owner ? 'المالك - $myName' : myName, style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold)), const Text('متصل الآن - مشفر - محمي', style: TextStyle(color: waGreen, fontSize: 11))]), actions: [IconButton(icon: const Icon(Icons.logout, color: Colors.white), onPressed: () async { await sb.auth.signOut(); final p = await SharedPreferences.getInstance(); await p.clear(); if (!context.mounted) return; Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const LoginPage()), (_) => false); })]),
+              return Scaffold(appBar: AppBar(backgroundColor: waDark, title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(owner ? 'المالك - $myName' : myName, style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold)), const Text('متصل الآن - مشفر - محمي', style: TextStyle(color: waGreen, fontSize: 11))]), actions: [IconButton(icon: const Icon(Icons.logout, color: Colors.white), onPressed: () async { final p = await SharedPreferences.getInstance(); await p.clear(); if (!context.mounted) return; Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const LoginPage()), (_) => false); })]),
                 body: Column(children: [
                   Container(width: double.infinity, padding: const EdgeInsets.all(10), color: const Color(0xFFE8F5E9), child: const Text('جميع الحقوق محفوظة - عبد الفتاح محمد محمد الزوطي - محادثاتك محمية', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
                   Padding(padding: const EdgeInsets.all(10), child: TextField(onChanged: (v){ setState((){ search=v; }); }, decoration: const InputDecoration(hintText: '🔍 ابحث عن اسم أي مستخدم...', prefixIcon: Icon(Icons.search), border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(12)))))),
@@ -124,16 +109,17 @@ jobs:
           }
           class ChatPage extends StatefulWidget { final String receiverId; final String receiverName; const ChatPage({super.key, required this.receiverId, required this.receiverName}); @override State<ChatPage> createState() => ChatState(); }
           class ChatState extends State<ChatPage> {
-            final ctrl = TextEditingController(); List<Map<String,dynamic>> msgs = [];
-            @override void initState() { super.initState(); loadMsgs(); sb.channel('chat-$myId').onPostgresChanges(event: PostgresChangeEvent.insert, schema: 'public', table: 'messages', callback: (_) => loadMsgs()).subscribe(); }
+            final ctrl = TextEditingController(); List<dynamic> msgs = [];
+            @override void initState() { super.initState(); loadMsgs(); }
             Future<void> loadMsgs() async {
-              final res = await sb.from('messages').select().or('and(sender_id.eq.$myId,receiver_id.eq.${widget.receiverId}),and(sender_id.eq.${widget.receiverId},receiver_id.eq.$myId)').order('created_at');
-              setState(() { msgs = List<Map<String,dynamic>>.from(res); });
+              var url = '$SUPA_URL/rest/v1/messages?select=*&or=(and(sender_id.eq.$myId,receiver_id.eq.${widget.receiverId}),and(sender_id.eq.${widget.receiverId},receiver_id.eq.$myId))&order=created_at';
+              var r = await http.get(Uri.parse(url), headers: hAuth());
+              if (r.statusCode == 200) setState(() { msgs = jsonDecode(r.body); });
             }
-            Future<void> send() async { String t = ctrl.text.trim(); if (t.isEmpty) return; ctrl.clear(); await sb.from('messages').insert({'sender_id': myId, 'receiver_id': widget.receiverId, 'text': t}); loadMsgs(); }
+            Future<void> send() async { String t = ctrl.text.trim(); if (t.isEmpty) return; ctrl.clear(); await http.post(Uri.parse('$SUPA_URL/rest/v1/messages'), headers: hAuth(), body: jsonEncode({'sender_id': myId, 'receiver_id': widget.receiverId, 'text': t})); loadMsgs(); }
             @override Widget build(BuildContext context) {
-              return Scaffold(appBar: AppBar(backgroundColor: waDark, title: Text(widget.receiverName, style: const TextStyle(color: Colors.white, fontSize: 15))), body: Container(color: const Color(0xFFEFEAE2), child: Column(children: [
-                Container(width: double.infinity, padding: const EdgeInsets.all(8), color: const Color(0xFFFFF3CD), child: const Text('تشفير تام - محد يشوف الرسائل الا انت وهو فقط', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold))),
+              return Scaffold(appBar: AppBar(backgroundColor: waDark, title: Text(widget.receiverName, style: const TextStyle(color: Colors.white, fontSize: 15)), actions: [IconButton(icon: const Icon(Icons.refresh, color: Colors.white), onPressed: loadMsgs)]), body: Container(color: const Color(0xFFEFEAE2), child: Column(children: [
+                Container(width: double.infinity, padding: const EdgeInsets.all(8), color: const Color(0xFFFFF3CD), child: const Text('تشفير تام - محد يشوف الرسائل الا انت وهو فقط - اضغط تحديث لتشوف الجديد', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold))),
                 Expanded(child: ListView.builder(padding: const EdgeInsets.all(10), itemCount: msgs.length, itemBuilder: (c,i){ bool mine = msgs[i]['sender_id']==myId; return Align(alignment: mine ? Alignment.centerRight : Alignment.centerLeft, child: Container(margin: const EdgeInsets.symmetric(vertical: 4), padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: mine ? const Color(0xFFDCF8C6) : Colors.white, borderRadius: BorderRadius.circular(12)), child: Text(msgs[i]['text']))); })),
                 Container(color: Colors.white, padding: const EdgeInsets.all(8), child: Row(children: [Expanded(child: TextField(controller: ctrl, decoration: const InputDecoration(hintText: 'اكتب رسالتك - محمية', border: InputBorder.none))), IconButton(icon: const Icon(Icons.send, color: waDark), onPressed: send)])),
               ])));
@@ -142,7 +128,7 @@ jobs:
           DART
           cat > pubspec.yaml <<'YAML'
           name: academic
-          description: whatsapp academic real
+          description: whatsapp academic real http
           publish_to: 'none'
           version: 1.0.0+1
           environment:
@@ -151,7 +137,7 @@ jobs:
             flutter:
               sdk: flutter
             shared_preferences: ^2.2.2
-            supabase_flutter: ^2.5.6
+            http: ^1.2.2
           dev_dependencies:
             flutter_test:
               sdk: flutter
