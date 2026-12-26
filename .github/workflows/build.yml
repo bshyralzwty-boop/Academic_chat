@@ -1,4 +1,4 @@
-name: Build V86-MERGED
+name: Build V86-FIXED
 on:
   workflow_dispatch:
 jobs:
@@ -125,7 +125,7 @@ jobs:
                 return;
               }
               if (!checkPass(pass)) {
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('كلمة السر لازم ارقام + رموز مثل 1234!@#$')));
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('كلمة السر لازم ارقام + رموز مثل 1234!@#%')));
                 return;
               }
               String fullName = num.isEmpty ? name : '$name #$num';
@@ -198,7 +198,7 @@ jobs:
                           style: const TextStyle(color: Colors.white),
                           decoration: const InputDecoration(
                             counterText: '',
-                            hintText: 'كلمة سر 8 - ارقام + رموز مثل 1234!@#$',
+                            hintText: 'كلمة سر 8 - ارقام + رموز مثل 1234!@#%',
                             hintStyle: TextStyle(color: Colors.grey),
                             filled: true,
                             fillColor: Color(0xFF2A3942),
@@ -754,7 +754,7 @@ jobs:
           flutter pub get
           flutter build apk --debug
           mkdir -p $GITHUB_WORKSPACE/apk_out
-          cp build/app/outputs/flutter-apk/app-debug.apk $GITHUB_WORKSPACE/apk_out/academic-V86.apk
+          cp build/app/outputs/flutter-apk/app-debug.apk $GITHUB_WORKSPACE/apk_out/academic-V86-FIXED.apk
           ls -lh $GITHUB_WORKSPACE/apk_out/
       - uses: actions/upload-artifact@v4
-        with: {name: academic-V86, path: apk_out/*}
+        with: {name: academic-V86-FIXED, path: apk_out/*}
