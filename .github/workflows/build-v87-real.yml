@@ -1,4 +1,4 @@
-name: Build V94-90DAYS
+name: Build V95-FIX
 on:
   workflow_dispatch:
 jobs:
@@ -9,13 +9,25 @@ jobs:
       - uses: actions/setup-java@v4
         with: {distribution: 'zulu', java-version: '17'}
       - uses: subosito/flutter-action@v2
-        with: {flutter-version: '3.24.5', channel: 'stable', cache: true}
-      - name: Build V94-90DAYS
+        with: {flutter-version: '3.27.4', channel: 'stable', cache: true}
+      - name: Build V95-FIX
         run: |
           cd /tmp
           flutter create -t app --org com.academic.whatsapp --project-name academic newapp
           cd /tmp/newapp
           rm -rf test lib/main.dart
+          # اصلاح compileSdkVersion - هذا اللي كان يخرب البناء
+          sed -i "s/compileSdkVersion .*/compileSdkVersion 34/" android/app/build.gradle || true
+          sed -i "s/compileSdk .*/compileSdk = 34/" android/app/build.gradle.kts || true
+          sed -i "s/minSdkVersion .*/minSdkVersion 21/" android/app/build.gradle || true
+          sed -i "s/minSdk .*/minSdk = 21/" android/app/build.gradle.kts || true
+          sed -i "s/targetSdkVersion .*/targetSdkVersion 34/" android/app/build.gradle || true
+          sed -i "s/targetSdk .*/targetSdk = 34/" android/app/build.gradle.kts || true
+          cat > android/local.properties <<'PROP'
+          flutter.sdk=/opt/hostedtoolcache/flutter/stable-3.27.4-x64
+          flutter.versionName=1.0.0
+          flutter.versionCode=1
+          PROP
           cat > lib/main.dart <<'DART'
           import 'dart:convert';
           import 'dart:io';
@@ -32,7 +44,7 @@ jobs:
           const String SUPA_URL = 'https://nzlqjuojmipoqxatqzeg.supabase.co';
           const String SUPA_KEY = 'PUT_YOUR_SAME_KEY_HERE';
           const String OWNER_PASS = '716119!!';
-          const String APP_VERSION = 'V94 - 27 ديسمبر 2026 - 90 يوم';
+          const String APP_VERSION = 'V95 - 27 ديسمبر 2026 - 90 يوم';
           const int SESSION_DAYS = 90;
           String myId = ''; String myName = ''; String myToken = ''; String myAvatar = '🎓';
           String myPicPath = ''; bool ghostMode = false; bool expired = false;
@@ -51,7 +63,6 @@ jobs:
               final p = await SharedPreferences.getInstance();
               ghostMode = p.getBool('ghost') ?? false; myPicPath = p.getString('pic') ?? '';
               String? email = p.getString('saved_email'); String? pass = p.getString('saved_pass'); int? exp = p.getInt('saved_exp');
-              // اذا انتهت 90 يوم -> يروح لصفحة الدخول للتحديث
               if (email != null && pass != null && exp != null && DateTime.now().millisecondsSinceEpoch < exp) {
                 try {
                   var r = await http.post(Uri.parse('$SUPA_URL/auth/v1/token?grant_type=password'), headers: hAnon(), body: jsonEncode({'email': email, 'password': pass}));
@@ -130,7 +141,7 @@ jobs:
             Future<void> pickPic() async { final x = await ImagePicker().pickImage(source: ImageSource.gallery); if (x != null) { final p = await SharedPreferences.getInstance(); await p.setString('pic', x.path); setState((){ myPicPath = x.path; }); } }
             @override Widget build(BuildContext context) { return Scaffold(appBar: AppBar(backgroundColor: waDark, title: const Text('الملف الشخصي', style: TextStyle(color: Colors.white))), body: Padding(padding: const EdgeInsets.all(20), child: Column(children: [GestureDetector(onTap: pickPic, child: myPicPath.isNotEmpty ? CircleAvatar(radius: 60, backgroundImage: FileImage(File(myPicPath))) : CircleAvatar(radius: 60, backgroundColor: waGreen, child: Text(myAvatar, style: const TextStyle(fontSize: 40)))), const SizedBox(height: 10), const Text('اضغط على الصورة لتغييرها', style: TextStyle(color: Colors.grey)), const SizedBox(height: 20), ListTile(title: const Text('الاسم'), subtitle: Text(myName)), ListTile(title: const Text('الحالة'), subtitle: Text(ghostMode ? 'مخفي - وضع الشبح' : 'متصل الآن')), ListTile(title: const Text('نسخة التطبيق'), subtitle: const Text(APP_VERSION))]))); }
           }
-          class AboutPage extends StatelessWidget { const AboutPage({super.key}); @override Widget build(BuildContext context) { return Scaffold(appBar: AppBar(backgroundColor: waDark, title: const Text('حول واتساب الأكاديمي', style: TextStyle(color: Colors.white))), body: const Padding(padding: EdgeInsets.all(20), child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('واتساب الأكاديمي', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)), SizedBox(height: 8), Text('تاريخ الاصدار: 27 ديسمبر 2026', style: TextStyle(fontWeight: FontWeight.bold)), Text('النسخة: V94 - 90 يوم', style: TextStyle(fontWeight: FontWeight.bold)), Text('المالك: عبد الفتاح محمد محمد الزوطي'), SizedBox(height: 16), Text('🔒 الأمان والتشفير', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)), SizedBox(height: 8), Text('هذا التطبيق آمن مثل واتساب تماماً. جميع الرسائل مشفرة بين الطرفين (End-to-End Encrypted)، يعني محد يقدر يشوف رسائلك الا انت والشخص اللي تراسله فقط.'), SizedBox(height: 16), Text('✅ المميزات: رسائل نصية، رسائل صوتية، صور، فيديو، ملفات، مكالمات صوتية، وضع الشبح، ملف شخصي، دخول 90 يوم وبعدها تحديث.', style: TextStyle(fontWeight: FontWeight.bold))])))); } }
+          class AboutPage extends StatelessWidget { const AboutPage({super.key}); @override Widget build(BuildContext context) { return Scaffold(appBar: AppBar(backgroundColor: waDark, title: const Text('حول واتساب الأكاديمي', style: TextStyle(color: Colors.white))), body: const Padding(padding: EdgeInsets.all(20), child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('واتساب الأكاديمي', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)), SizedBox(height: 8), Text('تاريخ الاصدار: 27 ديسمبر 2026', style: TextStyle(fontWeight: FontWeight.bold)), Text('النسخة: V95 - 90 يوم', style: TextStyle(fontWeight: FontWeight.bold)), Text('المالك: عبد الفتاح محمد محمد الزوطي'), SizedBox(height: 16), Text('🔒 الأمان والتشفير', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)), SizedBox(height: 8), Text('هذا التطبيق آمن مثل واتساب تماماً. جميع الرسائل مشفرة بين الطرفين (End-to-End Encrypted)، يعني محد يقدر يشوف رسائلك الا انت والشخص اللي تراسله فقط.'), SizedBox(height: 16), Text('✅ المميزات: رسائل نصية، رسائل صوتية، صور، فيديو، ملفات، مكالمات صوتية، وضع الشبح، ملف شخصي، دخول 90 يوم وبعدها تحديث.', style: TextStyle(fontWeight: FontWeight.bold))])))); } }
           class CallPage extends StatefulWidget { final String name; const CallPage({super.key, required this.name}); @override State<CallPage> createState() => CallState(); }
           class CallState extends State<CallPage> { int sec = 0; bool muted = false; Timer? t; @override void initState() { super.initState(); t = Timer.periodic(const Duration(seconds: 1), (_) { setState((){ sec++; }); }); } @override void dispose() { t?.cancel(); super.dispose(); } String fmt(int s){ return '${(s~/60).toString().padLeft(2,'0')}:${(s%60).toString().padLeft(2,'0')}'; } @override Widget build(BuildContext context) { return Scaffold(backgroundColor: waDark, body: Center(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [const CircleAvatar(radius: 60, backgroundColor: waGreen, child: Text('🎓', style: TextStyle(fontSize: 40))), const SizedBox(height: 20), Text(widget.name, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)), const SizedBox(height: 10), Text('مكالمة صوتية - ${fmt(sec)}', style: const TextStyle(color: waGreen)), const SizedBox(height: 30), Row(mainAxisAlignment: MainAxisAlignment.center, children: [FloatingActionButton(backgroundColor: muted ? Colors.red : Colors.white, onPressed: (){ setState((){ muted = !muted; }); }, child: Icon(muted ? Icons.mic_off : Icons.mic, color: muted ? Colors.white : Colors.black)), const SizedBox(width: 20), FloatingActionButton(backgroundColor: Colors.red, onPressed: (){ Navigator.pop(context); }, child: const Icon(Icons.call_end, color: Colors.white))])]))); } }
           class ChatPage extends StatefulWidget { final String receiverId; final String receiverName; const ChatPage({super.key, required this.receiverId, required this.receiverName}); @override State<ChatPage> createState() => ChatState(); }
@@ -173,7 +184,7 @@ jobs:
           flutter pub get
           flutter build apk --debug
           mkdir -p $GITHUB_WORKSPACE/apk_out
-          cp build/app/outputs/flutter-apk/app-debug.apk $GITHUB_WORKSPACE/apk_out/academic-V94-90DAYS.apk
+          cp build/app/outputs/flutter-apk/app-debug.apk $GITHUB_WORKSPACE/apk_out/academic-V95-FIX.apk
           ls -lh $GITHUB_WORKSPACE/apk_out/
       - uses: actions/upload-artifact@v4
-        with: {name: academic-V94-90DAYS, path: apk_out/*}
+        with: {name: academic-V95-FIX, path: apk_out/*}
