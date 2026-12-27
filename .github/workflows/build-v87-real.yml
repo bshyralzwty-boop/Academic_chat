@@ -51,6 +51,7 @@ jobs:
               final p = await SharedPreferences.getInstance();
               ghostMode = p.getBool('ghost') ?? false; myPicPath = p.getString('pic') ?? '';
               String? email = p.getString('saved_email'); String? pass = p.getString('saved_pass'); int? exp = p.getInt('saved_exp');
+              // اذا انتهت 90 يوم -> يروح لصفحة الدخول للتحديث
               if (email != null && pass != null && exp != null && DateTime.now().millisecondsSinceEpoch < exp) {
                 try {
                   var r = await http.post(Uri.parse('$SUPA_URL/auth/v1/token?grant_type=password'), headers: hAnon(), body: jsonEncode({'email': email, 'password': pass}));
