@@ -1,1 +1,55 @@
 
+
+name: Build Aboudi AI APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Download Project
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.27.4'
+          channel: stable
+          cache: true
+
+      - name: Check Project
+        run: |
+          flutter doctor -v
+          find . -name pubspec.yaml
+
+      - name: Install Dependencies
+        run: |
+          flutter pub get
+
+      - name: Analyze Project
+        run: |
+          flutter analyze --no-pub
+
+      - name: Build Aboudi AI
+        run: |
+          flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Aboudi-AI-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
