@@ -1,5 +1,5 @@
 
-name: Aboudi AI - Smart APK Builder
+name: Aboudi AI - Real APK Build
 
 on:
   workflow_dispatch:
@@ -9,15 +9,12 @@ permissions:
 
 jobs:
   build:
-    name: Build Aboudi AI
     runs-on: ubuntu-latest
     timeout-minutes: 90
 
     steps:
-      - name: Checkout Repository
+      - name: Checkout
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 1
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -32,67 +29,65 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Locate Flutter Project
-        id: project
+      - name: Find Project
+        id: locate
         shell: bash
         run: |
           set -euo pipefail
 
-          MAIN=""
+          FOUND=""
+
           while IFS= read -r file; do
-            if [ -f "$(dirname "$file")/pubspec.yaml" ]; then
-              MAIN="$file"
+            DIR="$(dirname "$file")"
+
+            if [ -f "$DIR/lib/main.dart" ]; then
+              FOUND="$DIR"
               break
             fi
-          done < <(find . -type f -name main.dart \
-            -not -path '*/.git/*' \
-            -not -path '*/build/*' | sort)
+          done < <(
+            find . -type f -name pubspec.yaml \
+              -not -path '*/.git/*' \
+              -not -path '*/build/*' | sort
+          )
 
-          if [ -z "$MAIN" ]; then
-            echo "ERROR: Flutter main.dart not found"
-            find . -name pubspec.yaml -print
+          if [ -z "$FOUND" ]; then
+            echo "Flutter project not found"
             exit 1
           fi
 
-          PROJECT="$(dirname "$(dirname "$MAIN")")"
+          echo "project=$FOUND" >> "$GITHUB_OUTPUT"
 
-          echo "project=$PROJECT" >> "$GITHUB_OUTPUT"
-          echo "Flutter project: $PROJECT"
-
-      - name: Flutter Doctor
+      - name: Check Flutter
         run: flutter doctor -v
 
-      - name: Install Dependencies
-        working-directory: ${{ steps.project.outputs.project }}
-        run: |
-          flutter pub get
+      - name: Install Packages
+        working-directory: ${{ steps.locate.outputs.project }}
+        run: flutter pub get
 
-      - name: Validate Dart Code
-        working-directory: ${{ steps.project.outputs.project }}
+      - name: Validate Project
+        working-directory: ${{ steps.locate.outputs.project }}
         run: |
-          dart analyze --fatal-infos || true
+          test -f lib/main.dart
+          test -f pubspec.yaml
+          dart analyze
 
-      - name: Build Release APK
-        working-directory: ${{ steps.project.outputs.project }}
+      - name: Build Real APK
+        working-directory: ${{ steps.locate.outputs.project }}
         run: |
           flutter build apk --release
 
       - name: Verify APK
-        working-directory: ${{ steps.project.outputs.project }}
+        working-directory: ${{ steps.locate.outputs.project }}
         run: |
           APK="build/app/outputs/flutter-apk/app-release.apk"
-
-          if [ ! -s "$APK" ]; then
-            echo "APK missing or empty"
-            exit 1
-          fi
-
+          test -s "$APK"
+          file "$APK"
           ls -lh "$APK"
 
-      - name: Upload Aboudi AI APK
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Aboudi-AI-Release
-          path: ${{ steps.project.outputs.project }}/build/app/outputs/flutter-apk/app-release.apk
+          name: Aboudi-AI-Android
+          path: ${{ steps.locate.outputs.project }}/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 14
